@@ -1,8 +1,24 @@
 # zod.tf .zshrc macOS 14.5 Sonoma
-# .zshrc v2.3.1
+# .zshrc v2.5.1
 # ------------------
-# 
+if [[ "$ZSHRC_DEBUG" == "1" ]]; then
+    zmodload zsh/zprof
+fi
+#
 # CHANGELOG
+#
+# v2.5.1
+# - put ~/.nvm/current/bin on PATH so node + global npm bins follow the NVM_SYMLINK_CURRENT symlink
+# - replaced per-command lazy wrappers (node, npm, npx, ...) with a single lazy nvm() loaded with --no-use
+# - removed dead cursor-tools alias pointing at uninstalled node v18.18.2
+#
+# v2.4.0
+# - removed imgurbash2 auto-update functionality to improve shell startup time
+# - removed unused imgurbash2 related code and comments
+#
+# v2.3.2
+# - supports 'ZSHRC_DEBUG=1' debug logging
+# - added more aggressive timeouts to network requests so the script doesnt take as long to run
 #
 # v2.3.1 
 # - adding pyenv support 
@@ -41,7 +57,7 @@
 
 ####################################################
 # UPDATE NOTIFICATIONS & AUTO-UPDATE FUNCTIONALITY #
-#      -- written by chatgpt4o mostly --         # 
+#      -- written by chatgpt4o, claude 3.7 sonnet mostly --         # 
 #################################################### 
 # > use env var ZSHRC_CHECKUPDATE to disable the update notifications if desired. 
 
@@ -52,40 +68,64 @@ function print_msg() {
   echo -e "\033[3;${color}m${msg}\033[0m"
 }
 
+# Compare version strings (returns true if version2 is newer than version1)
+version_gt() {
+    local v1=( ${1//./ } )
+    local v2=( ${2//./ } )
+    for (( i=0; i<${#v1[@]}; i++ )); do
+        if [[ ${v2[$i]} -gt ${v1[$i]} ]]; then
+            return 0
+        elif [[ ${v2[$i]} -lt ${v1[$i]} ]]; then
+            return 1
+        fi
+    done
+    return 1
+}
+
 # Auto-update .zshrc if a newer version is available
 function update_zshrc() {
-  # Check if ZSHRC_AUTOUPDATE is set to a truthy value
-  if [[ "$ZSHRC_AUTOUPDATE" == "0" || "$ZSHRC_AUTOUPDATE" == "false" || "$ZSHRC_AUTOUPDATE" == "FALSE" ]]; then
-    return
-  fi
+    if [[ "$ZSHRC_AUTOUPDATE" == "0" || "$ZSHRC_AUTOUPDATE" == "false" || "$ZSHRC_AUTOUPDATE" == "FALSE" ]]; then
+        return
+    fi
 
-  # Check for network connectivity
-  if ! ping -c 1 google.com &>/dev/null; then
-    print_msg "No network connection. Autoupdate cannot be performed." "31"
-    return
-  fi
+    local check_file="$HOME/.zshrc_last_check"
+    local current_time=$(date +%s)
+    local check_interval=$((60 * 60 * 24))  # 24 hours in seconds
 
-  local zshrc_path="$HOME/.zshrc"
-  local github_url="https://gh.zod.tf/bashbits/raw/master/.zshrc"
+    # Check if we need to run the update check
+    if [[ -f "$check_file" ]]; then
+        local last_check=$(cat "$check_file")
+        local time_diff=$((current_time - last_check))
+        if (( time_diff < check_interval )); then
+            return 0
+        fi
+    fi
 
-  # Extract local version from the last occurrence of 'v' in the second line of .zshrc
-  local local_version=$(sed -n '2p' "$zshrc_path" | awk -F'v' '{print $NF}')
+    # Update the timestamp file
+    echo "$current_time" > "$check_file"
 
-  # Fetch remote version from GitHub
-  local remote_version=$(curl -sSL "$github_url" | sed -n '2p' | awk -F'v' '{print $NF}')
+    # Run the actual update check
+    local zshrc_path="$HOME/.zshrc"
+    local github_url="https://github.com/zudsniper/bashbits/raw/master/.zshrc"
+    local local_version=$(grep -o "# \.zshrc v[0-9]\+\.[0-9]\+\.[0-9]\+" "$zshrc_path" | grep -o "v[0-9]\+\.[0-9]\+\.[0-9]\+" | sed 's/v//')
+    local remote_version=$(curl -sSL --connect-timeout 1 -m 1 "$github_url" | grep -o "# \.zshrc v[0-9]\+\.[0-9]\+\.[0-9]\+" | grep -o "v[0-9]\+\.[0-9]\+\.[0-9]\+" | sed 's/v//')
 
-  # Compare versions and prompt for update if necessary
-  if [[ "$local_version" != "$remote_version" ]]; then
-    echo -e "A new version of .zshrc is available. Current: \033[0;31m$local_version\033[0m -> New: \033[0;32m$remote_version\033[0m"
-    echo "To update, run 'autoupdate_zshrc'"
-  fi
+    # Only proceed with version comparison if we got valid versions
+    if [[ -n "$local_version" && -n "$remote_version" && \
+        "$local_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && \
+        "$remote_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        if version_gt "$remote_version" "$local_version"; then
+            echo -e "A new version of .zshrc is available. Current: \033[0;31m$local_version\033[0m -> New: \033[0;32m$remote_version\033[0m"
+            echo "To update, run: autoupdate_zshrc"
+        fi
+    fi
 }
 
 # Alias to auto-update .zshrc
-alias autoupdate_zshrc="curl -sSL -o $HOME/.zshrc https://gh.zod.tf/bashbits/raw/master/.zshrc && source $HOME/.zshrc && echo 'Updated and sourced .zshrc'"
+alias autoupdate_zshrc="curl -sSL --connect-timeout 1 -m 1 -o $HOME/.zshrc https://github.com/zudsniper/bashbits/raw/master/.zshrc && source $HOME/.zshrc && echo 'Updated and sourced .zshrc'"
 
-# Add the check to your .zshrc
-update_zshrc
+# Auto-update disabled for shell startup speed
+# update_zshrc
 
 
 #################################################### 
@@ -115,19 +155,19 @@ alias ls="ls -G"
 
 # python interpreter setup
 # Check if pyenv is installed
-if command -v pyenv 1>/dev/null 2>&1; then
+#if command -v pyenv 1>/dev/null 2>&1; then
   # If pyenv is installed, initialize pyenv and set up virtualenv integration
-  eval "$(pyenv init --path)"
-  eval "$(pyenv virtualenv-init -)"   # Initialize pyenv-virtualenv
+#eval "$(pyenv init --path)"
+#eval "$(pyenv virtualenv-init -)"   # Initialize pyenv-virtualenv
   
   # Alias python and python3 to pyenv's global Python interpreter
-  alias python="$(pyenv which python)"
-  alias python3="$(pyenv which python3)"
-else
+#alias python="$(pyenv which python)"
+#alias python3="$(pyenv which python3)"
+#else
   # If pyenv is not installed, alias python and python3 to Homebrew Python 3
-  alias python="/usr/local/bin/python3"
-  alias python3="/usr/local/bin/python3"
-fi
+#  alias python="/usr/local/bin/python3"
+#  alias python3="/usr/local/bin/python3"
+#fi
 
 
 # ====== gist convenience functions ====== #
@@ -216,43 +256,6 @@ stt_title () { setTerminalText 2 $@; }
 
 # ======== image / video conversion automation ======== #
 
-# imgurbash2
-# ------------
-# https://github.com/ram-on/imgurbash2.git
-# script to upload images to imgur easily without a client id or api key. 
-# how God intended. 
-
-# -- acquisition and update checking function below written by chatgpt4 + plugins -- # 
-# Check for imgurbash2 script and update if necessary
-function check_imgurbash2() {
-  local imgurbash2_path="/usr/local/bin/imgurbash2"  # Change this to your desired path
-  local github_url="https://raw.githubusercontent.com/ram-on/imgurbash2/master/imgurbash2"
-
-  # Check if imgurbash2 exists locally
-  if [[ -f "$imgurbash2_path" ]]; then
-    local local_version=$(awk -F'"' '/readonly VERSION=/ {print $2}' "$imgurbash2_path")
-  else
-    local local_version=""
-  fi
-
-  # Fetch the latest version from GitHub
-  local latest_version=$(curl -s "$github_url" | awk -F'"' '/readonly VERSION=/ {print $2}')
-
-  # Compare versions and update if necessary
-  if [[ "$local_version" != "$latest_version" ]]; then
-    sudo curl -sSL -o "$imgurbash2_path" "$github_url" && sudo chmod +x "$imgurbash2_path"
-  fi
-}
-
-
-
-# Add the check to your .zshrc
-check_imgurbash2
-
-# Add imgurbash2 to PATH (if it's not in a standard location already)
-# export PATH="$PATH:/path/to/imgurbash2"  # Uncomment and modify this line if necessary
-# ------------
-
 # Paste Screen Shot to file (in folder provided as arg1)
 # - only works with PNG encoded images! 
 # 
@@ -301,14 +304,48 @@ alias video_to_gif='function video_to_gif(){ ffmpeg -i "$1" "${1%.*}.gif" && gif
 
 # add nvm env var to enable a symlink ~/.nvm/current for use with IDEs to make shit less annoying
 # credit: https://medium.com/@danielzen/using-nvm-with-webstorm-or-other-ide-d7d374a84eb1
-
 export NVM_SYMLINK_CURRENT=true
 
-# appropriate zsh binding (assuming installation with homebrew)
-# credit: https://gist.github.com/mike-casas/6d489bebf48d89f5109cd1395aabe150
+# ===================== nvm lazy loading ================= #
 
-export NVM_DIR=~/.nvm
-source $(brew --prefix nvm)/nvm.sh
+export NVM_DIR="$HOME/.nvm"
+
+# node, npm, npx and global npm bins resolve through the ~/.nvm/current symlink, so they
+# work without loading nvm and follow whatever version `nvm use` last selected.
+# must sit ahead of /opt/homebrew/bin, otherwise brew's node (a gemini-cli dependency) wins
+path=("$NVM_DIR/current/bin" ${path:#"$NVM_DIR/current/bin"})
+
+# lazy load nvm itself. --no-use stops nvm.sh from running `nvm use default` on load,
+# which would reset the shared current symlink every time any shell first calls nvm
+nvm() {
+    unset -f nvm
+    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh" --no-use
+    nvm "$@"
+}
+
+# ===================== Auto nvm use on directory change ================= #
+
+# Run 'nvm use' automatically when there's a .nvmrc file in the directory.
+# Reverts to default when entering a directory without .nvmrc
+# enter_directory() {
+#     if [[ $PWD == $PREV_PWD ]]; then
+#         return
+#     fi
+
+#     PREV_PWD=$PWD
+
+#     if [[ -f ".nvmrc" ]]; then
+#         nvm use
+#         NVM_DIRTY=true
+#     elif [[ $NVM_DIRTY = true ]]; then
+#         nvm use default
+#         NVM_DIRTY=false
+#     fi
+# }
+
+# # Ensure enter_directory triggers correctly on directory changes
+# autoload -Uz add-zsh-hook
+# add-zsh-hook chpwd enter_directory
 
 # ===================== miscellaneous ================= #
 
@@ -316,13 +353,106 @@ source $(brew --prefix nvm)/nvm.sh
 test -e "${HOME}/.iterm2_shell_integration.zsh" && source "${HOME}/.iterm2_shell_integration.zsh"
 
 # fix capacitor open
-export CAPACITOR_ANDROID_STUDIO_PATH="/usr/local/bin/scripts/studio"
+#export CAPACITOR_ANDROID_STUDIO_PATH="/usr/local/bin/scripts/studio"
 
 # 🚫 removed because 13.5.1
 # macOS 10.15 moment
 # export PATH="/usr/local/sbin:$PATH"
 
 # Added by Amplify CLI binary installer
-export PATH="$HOME/.amplify/bin:$PATH"
-export PATH="/Applications/Sublime Text.app/Contents/SharedSupport/bin:$PATH"
+#export PATH="$HOME/.amplify/bin:$PATH"
+#export PATH="/Applications/Sublime Text.app/Contents/SharedSupport/bin:$PATH"
 
+
+# The next line updates PATH for the Google Cloud SDK.
+if [ -f '/Users/jason/google-cloud-sdk/path.zsh.inc' ]; then . '/Users/jason/google-cloud-sdk/path.zsh.inc'; fi
+
+# The next line enables shell command completion for gcloud.
+if [ -f '/Users/jason/google-cloud-sdk/completion.zsh.inc' ]; then . '/Users/jason/google-cloud-sdk/completion.zsh.inc'; fi
+
+# pyenv disabled — was causing rehash lock issues
+#export PYENV_ROOT="$HOME/.pyenv"
+#export PATH="$PYENV_ROOT/bin:$PATH"
+#eval "$(pyenv init -)"
+# eval "$(pyenv virtualenv-init -)"
+#export PATH=$PATH:/Users/jason/bin
+export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
+export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
+
+if [[ "$ZSHRC_DEBUG" == "1" ]]; then
+    zprof
+fi
+export PATH="/opt/homebrew/opt/e2fsprogs/bin:$PATH"
+export PATH="/opt/homebrew/opt/e2fsprogs/sbin:$PATH"
+
+export EDITOR=vim
+
+export SSH_AUTH_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+export PATH="$HOME/bin:$PATH"
+source ~/bin/cursor-aliases.sh
+#source ~/.cursor-pyenv-prompt-hook
+#export PATH="$HOME/.cursor-pyenv/bin:$PATH"
+#source $HOME/.cursor-pyenv/cursor-aliases.sh
+#source $HOME/.cursor-pyenv/cursor-pyenv-prompt-hook
+# nvm bash_completion disabled — nvm is lazy-loaded, completion loads with it
+
+# pnpm
+export PNPM_HOME="/Users/jason/Library/pnpm"
+case ":$PATH:" in
+  *":$PNPM_HOME:"*) ;;
+  *) export PATH="$PNPM_HOME:$PATH" ;;
+esac
+# pnpm end
+export PATH="$HOME/.local/share/pnpm:$PATH"
+
+# ciao/prolog removed
+
+alias cursor-tools='/Users/jason/.nvm/versions/node/v22.14.0/bin/vibe-tools'
+alias vibe-tools='/Users/jason/.nvm/versions/node/v22.14.0/bin/vibe-tools'
+export PATH="/opt/homebrew/opt/php@8.1/bin:$PATH"
+export PATH="/opt/homebrew/opt/php@8.1/sbin:$PATH"
+
+set -o emacs
+
+# Added by Windsurf
+export PATH="/Users/jason/.codeium/windsurf/bin:$PATH"
+
+alias devchrome='/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --user-data-dir="/Users/jason/Library/Application Support/Google/Chrome/DevProfile" --remote-debugging-port=9222'
+
+vpn() {
+    if [ "$1" = "stop" ]; then
+        launchctl bootout gui/$(id -u) /Library/LaunchAgents/com.paloaltonetworks.gp.pangps.plist > /dev/null 2>&1
+        launchctl bootout gui/$(id -u) /Library/LaunchAgents/com.paloaltonetworks.gp.pangpa.plist > /dev/null 2>&1
+        echo "VPN unloaded"
+    elif [ "$1" = "start" ]; then
+        #statements
+        launchctl bootstrap gui/$(id -u) /Library/LaunchAgents/com.paloaltonetworks.gp.pangps.plist
+        launchctl bootstrap gui/$(id -u) /Library/LaunchAgents/com.paloaltonetworks.gp.pangpa.plist
+        echo "VPN loaded"
+    fi
+}
+
+alias mount_linux='ext4fuse -o allow_other,defer_permissions'
+export PATH="/opt/homebrew/opt/php@8.2/bin:$PATH"
+export PATH="/opt/homebrew/opt/php@8.2/sbin:$PATH"
+
+# Task Master aliases added on 7/13/2025
+alias tm='task-master'
+alias taskmaster='task-master'
+# The following lines have been added by Docker Desktop to enable Docker CLI completions.
+fpath=(/Users/jason/.docker/completions $fpath)
+autoload -Uz compinit
+compinit
+# End of Docker CLI completions
+
+export PATH="$HOME/.local/bin:$PATH"
+
+alias curse="open -a '/Applications/Cursor.app/Contents/MacOS/Cursor' --args --disable-gpu-compositingG"
+
+# Added by Antigravity
+export PATH="/Users/jason/.antigravity/antigravity/bin:$PATH"
+
+# agent cli stop asking for consent
+alias claude-yolo="claude --dangerously-skip-permissions"
+
+export CLAUDE_CODE_CHILD_SESSION="false"
