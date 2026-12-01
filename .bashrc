@@ -177,6 +177,12 @@ fi
 # FROM DEBIAN BULLSEYE 11.6 DEFAULT ~/.bashrc
 #################################################################
 
+# fall back to xterm-256color when this host has no terminfo for $TERM
+# (e.g. ssh from kitty -> TERM=xterm-kitty on a server without kitty's terminfo)
+if [ -n "$TERM" ] && command -v tput >/dev/null 2>&1 && ! tput setaf 1 >/dev/null 2>&1; then
+    export TERM=xterm-256color
+fi
+
 # set a fancy prompt (non-color, unless we know we "want" color)
 case "$TERM" in
     xterm-color|*-256color|xterm-kitty|*kitty*) color_prompt=yes;;
