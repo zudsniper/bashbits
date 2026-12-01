@@ -179,7 +179,7 @@ fi
 
 # set a fancy prompt (non-color, unless we know we "want" color)
 case "$TERM" in
-    xterm-color|*-256color) color_prompt=yes;;
+    xterm-color|*-256color|xterm-kitty|*kitty*) color_prompt=yes;;
 esac
 
 # uncomment for a colored prompt, if the terminal has the capability; turned
@@ -628,3 +628,28 @@ fi
 # ===================== #
 
 no=0 # this used to be necessary, but now i'm just leaving it
+
+# Task Master aliases added on 7/21/2025
+alias tm='task-master'
+alias taskmaster='task-master'
+export PATH="/home/jason/google-cloud-sdk/bin:$PATH"
+
+# pyenv configuration
+export PYENV_ROOT="$HOME/.pyenv"
+[[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
+eval "$(pyenv init -)"
+
+# agent go go mode
+alias claude-yolo='claude --dangerously-skip-permissions'
+alias agy-yolo='agy --dangerously-skip-permissions'
+
+# 1Password SSH Agent
+export SSH_AUTH_SOCK=~/.1password/agent.sock
+. "$HOME/.cargo/env"
+
+# opencode v2 (ecc setup)
+export PATH="$HOME/.opencode/bin:$PATH"
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/jason/.local/bin:$PATH"
