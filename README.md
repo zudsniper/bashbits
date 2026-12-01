@@ -6,6 +6,51 @@
 ### by [@zudsniper](https://github.com/zudsniper)  
 
 
+## ⚡ QUICK INSTALL
+> _copy, paste, done. each dotfile one-liner backs up your existing file to `*.bak.<timestamp>` first._
+
+#### 🧬 `.bashrc` <sub>via [`bashrc.zodworks.dev`](https://bashrc.zodworks.dev)</sub>
+```sh
+[ -f ~/.bashrc ] && cp ~/.bashrc ~/.bashrc.bak.$(date +%s); curl -fsSL bashrc.zodworks.dev -o ~/.bashrc && . ~/.bashrc
+```
+
+#### 🧫 `.zshrc` <sub>(macOS)</sub>
+```sh
+[ -f ~/.zshrc ] && cp ~/.zshrc ~/.zshrc.bak.$(date +%s); curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/.zshrc -o ~/.zshrc && exec zsh
+```
+
+#### 🎨 `.ansi_colors.sh` <sub>(the `.bashrc` fetches this itself if it's missing)</sub>
+```sh
+curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/.ansi_colors.sh -o ~/.ansi_colors.sh && . ~/.ansi_colors.sh
+```
+
+#### 👀 just look at it
+```sh
+curl -fsSL bashrc.zodworks.dev | less
+```
+
+#### 💉 installers
+```sh
+# jsonc2json
+bash <(curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/installers/get_jsonc2json.sh)
+# nvm
+bash <(curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/installers/get_nvm.sh)
+# gh cli (debian/ubuntu)
+bash <(curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/installers/get_gh.sh)
+# docker + compose (debian/ubuntu)
+bash <(curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/installers/get_dock.sh)
+# gum
+bash <(curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/installers/get_gum.sh)
+```
+
+#### 🩹 helpers
+```sh
+# create a passwordless-sudo admin user with an ssh key (see helpers/make_admin.md)
+curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/helpers/make_admin.sh -o make_admin.sh && sudo bash make_admin.sh --help
+```
+
+> 🔶 these pipe code from the internet straight into your shell. read it first.
+
 # Update (`2025-08-22`)
 > Been a while. Here's a `curl` one-liner for the thing I added. That's all I got. It's been a tough few years. Just gotta keep going. keep on going.
 
@@ -27,14 +72,14 @@ This project is pretty much entirely self-serving, but perhaps it can help other
 #### 📌 **Use with care, and at your own risk!** 
 
 ## LINKS 
-- 🔗[`bashrc.zod.tf`](https://bashrc.zod.tf/)  
+- 🔗[`bashrc.zodworks.dev`](https://bashrc.zodworks.dev)  
 _a direct link to my `~/.bashrc` file<sub>(always a work in progress)</sub>_
-- 🔗[`gh.zod.tf/bashbits/raw/master/*`](https://gh.zod.tf/bashbits/raw/master/.bashrc)  
-_shorthand to link directly to raw text of any file within this repo._  
+- 🔗[`raw.githubusercontent.com/zudsniper/bashbits/master/*`](https://raw.githubusercontent.com/zudsniper/bashbits/master/.bashrc)  
+_raw text of any file within this repo._  
 > ### Usage Example
 > _this runs the addressed script via `/bin/bash` without downloading it to a file._   
  ```sh
-curl -sSL https://gh.zod.tf/bashbits/raw/master/{{FILE_NAME}}.sh | /bin/bash
+curl -fsSL https://raw.githubusercontent.com/zudsniper/bashbits/master/{{FILE_NAME}}.sh | /bin/bash
 ```
 > 🔶 **Use With Caution!** Hopefully it's fairly clear, but this could have catastrophic consequences if you haven't evaluated (or, ya know, written yourself) the script you're executings' authenticity and/or contents.   
 
@@ -157,4 +202,4 @@ This code is all **MIT Licensed**.
 
 
 [^1]: Regular expression that _should_ match all valid versions: `([0-9]+(.)){2}([0-9]+){1}(\-\w+)?`
-[^2]: See [`.zshrc`](https://gh.zod.tf/bashbits/tree/master/.zshrc), [`ignores/.zodignore`](https://gh.zod.tf/bashbits/tree/master/ignores/.zodignore)
+[^2]: See [`.zshrc`](https://github.com/zudsniper/bashbits/blob/master/.zshrc), [`ignores/.zodignore`](https://github.com/zudsniper/bashbits/blob/master/ignores/.zodignore)
