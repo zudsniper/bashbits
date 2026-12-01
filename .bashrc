@@ -632,24 +632,24 @@ no=0 # this used to be necessary, but now i'm just leaving it
 # Task Master aliases added on 7/21/2025
 alias tm='task-master'
 alias taskmaster='task-master'
-export PATH="/home/jason/google-cloud-sdk/bin:$PATH"
+[ -d "$HOME/google-cloud-sdk/bin" ] && export PATH="$HOME/google-cloud-sdk/bin:$PATH"
 
 # pyenv configuration
 export PYENV_ROOT="$HOME/.pyenv"
 [[ -d $PYENV_ROOT/bin ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-eval "$(pyenv init -)"
+command -v pyenv >/dev/null 2>&1 && eval "$(pyenv init -)"
 
 # agent go go mode
 alias claude-yolo='claude --dangerously-skip-permissions'
 alias agy-yolo='agy --dangerously-skip-permissions'
 
 # 1Password SSH Agent
-export SSH_AUTH_SOCK=~/.1password/agent.sock
-. "$HOME/.cargo/env"
+[ -S "$HOME/.1password/agent.sock" ] && export SSH_AUTH_SOCK="$HOME/.1password/agent.sock"
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 # opencode v2 (ecc setup)
-export PATH="$HOME/.opencode/bin:$PATH"
+[ -d "$HOME/.opencode/bin" ] && export PATH="$HOME/.opencode/bin:$PATH"
 
 
 # Added by Antigravity CLI installer
-export PATH="/home/jason/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
